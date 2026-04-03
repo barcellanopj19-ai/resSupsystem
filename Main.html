@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Human Presence Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    /* ===== SUPABASE ===== */
+    const SUPABASE_URL = "https://iodtsdrjdviiphlkjbwl.supabase.co";
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlvZHRzZHJqZHZpaXBobGtqYndsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk3NTI2NzksImV4cCI6MjA4NTMyODY3OX0.iLhwjuIESHoEicpKXRNx2-Eb2ER6nf3-Oy3gYjQRCdU";
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let distanceChart = null;
+
+    /* ===== LOAD DATA ===== */
+    async function loadStats() {
+      const { data, error } = await supabase
+        .from("tbl_record")
+        .select("*")
+        .order("timestamp", { ascending: false })
+        .limit(100);
+
+      if (error || !data || data.length === 0) {
+        drawRadar(0, 0, null);
+        return;
+      }
+
+      /* SUMMARY */
+      document.getElementById("humanCount").innerText =
+        data.filter(d => d.human === "YES").length;
+
+      document.getElementById("avgDistance").innerText =
+        (data.reduce((s, d) => s + d.distance, 0) / data.length).toFixed(2) + " m";
+
+      /* RADAR (latest record) */
+      const latest = data[0];
+      drawRadar(latest.angle, latest.distance, latest.activity);
+
+      /* CHART */
+      const labels = data.map(d =>
+        new Date(d.timestamp).toLocaleTimeString()
+      ).reverse();
+
+      const values = data.map(d => d.distance).reverse();
+
+      if (distanceChart) distanceChart.destroy();
+
+      distanceChart = new Chart(
+        document.getElementById("distanceChart"),
+        {
+          type: "line",
+          data: {
+            labels,
+            datasets: [{
+              label: "Distance (m)",
+              data: values,
+              borderWidth: 2,
+              tension: 0.3
+            }]
+          }
+        }
+      );
+
+      /* TABLE */
+      const tbody = document.getElementById("tableBody");
+      tbody.innerHTML = "";
+      data.forEach(r => {
+        tbody.innerHTML += `
+          <tr class="border-b">
+            <td class="p-2">${r.timestamp}</td>
+            <td class="p-2">${r.human}</td>
+            <td class="p-2">${r.activity}</td>
+            <td class="p-2">${r.distance}</td>
+            <td class="p-2">${r.angle}</td>
+          </tr>`;
+      });
+    }
+
+    /* ===== RADAR MAP (FIXED) ===== */
+    function drawRadar(angle, distance, activity) {
+  const canvas = document.getElementById("radarCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const w = canvas.width;
+  const h = canvas.height;
+  const cx = w / 2;
+  const cy = h;
+
+  const MAX_RANGE = 2.0; // ✅ MATCH YOUR REAL SENSOR RANGE (meters)
+
+  ctx.clearRect(0, 0, w, h);
+
+  /* ===== BACKGROUND ===== */
+  ctx.fillStyle = "#0b3d1b";
+  ctx.beginPath();
+  ctx.arc(cx, cy, h, Math.PI, 2 * Math.PI);
+  ctx.fill();
+
+  /* ===== RANGE RINGS ===== */
+  ctx.strokeStyle = "rgba(255,255,255,0.25)";
+  for (let i = 1; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, (h / 4) * i, Math.PI, 2 * Math.PI);
+    ctx.stroke();
+  }
+
+  /* ===== ANGLE LINES ===== */
+  for (let a = -90; a <= 90; a += 30) {
+    const rad = a * Math.PI / 180;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(
+      cx + h * Math.sin(rad),
+      cy - h * Math.cos(rad)
+    );
+    ctx.stroke();
+  }
+
+  /* ===== TARGET DOT ===== */
+  if (distance > 0 && activity) {
+
+    // ✅ NORMALIZE DISTANCE
+    const r = Math.min(distance / MAX_RANGE, 1) * h;
+
+    // ✅ FIX ANGLE (0° = straight ahead)
+    const rad = angle * Math.PI / 180;
+
+    const x = cx + r * Math.sin(rad);
+    const y = cy - r * Math.cos(rad);
+
+    // ✅ COLOR LOGIC
+    ctx.fillStyle =
+      activity === "MOVING" ? "#ff0000" :
+      activity === "STATIONARY" ? "#facc15" :
+      "#ffffff";
+
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+    drawRadar(0, 0, null);
+    loadStats();
+    setInterval(loadStats, 5000);
+  </script>
+  <style>
+    #back{
+  
+    /* From https://css.glass */
+background: rgba(28, 92, 20, 0.72);
+border-radius: 16px;
+box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+backdrop-filter: blur(5.1px);
+-webkit-backdrop-filter: blur(5.1px);
+border: 1px solid rgba(28, 92, 20, 0.38);
+        }
+  </style>
+</head>
+
+<body id = "back" class="bg-gray-100 p-6">
+  <h1 class="text-2xl font-bold mb-6">
+    Post-Disaster Human Presence Dashboard
+  </h1>
+
+  <!-- SUMMARY -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white p-4 rounded-xl shadow">
+      <h2 class="text-gray-500">Human Detections</h2>
+      <p id="humanCount" class="text-3xl font-bold">0</p>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow">
+      <h2 class="text-gray-500">Average Distance</h2>
+      <p id="avgDistance" class="text-3xl font-bold">0 m</p>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow">
+      <h2 class="text-gray-500">Status</h2>
+      <p class="text-green-600 text-2xl font-semibold">LIVE</p>
+    </div>
+  </div>
+
+  <!-- RADAR + CHART -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+    <div class="bg-black p-4 rounded-xl shadow text-center">
+      <h2 class="text-blue-300 mb-2">ZONE 1 RADAR</h2>
+      <canvas id="radarCanvas" width="320" height="160"></canvas>
+    </div>
+
+    <div class="bg-white p-4 rounded-xl shadow">
+      <canvas id="distanceChart"></canvas>
+    </div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="bg-white p-4 rounded-xl shadow overflow-auto">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-200">
+        <tr>
+          <th class="p-2">Timestamp</th>
+          <th class="p-2">Human</th>
+          <th class="p-2">Activity</th>
+          <th class="p-2">Distance</th>
+          <th class="p-2">Angle</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+</body>
+</html>
+

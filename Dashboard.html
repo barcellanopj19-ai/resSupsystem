@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Human Detection Supabase Radar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+/* ================= SUPABASE CONFIG ================= */
+const SUPABASE_URL = "https://iodtsdrjdviiphlkjbwl.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlvZHRzZHJqZHZpaXBobGtqYndsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk3NTI2NzksImV4cCI6MjA4NTMyODY3OX0.iLhwjuIESHoEicpKXRNx2-Eb2ER6nf3-Oy3gYjQRCdU";
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* ================= RADAR DRAW ================= */
+function drawRadar(canvasId, targets = []) {
+  const canvas = document.getElementById(canvasId);
+  const ctx = canvas.getContext("2d");
+
+  const cx = canvas.width / 2;
+  const cy = canvas.height;
+  const maxR = canvas.height - 10;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Background
+  ctx.fillStyle = "#0f3d1f";
+  ctx.beginPath();
+  ctx.arc(cx, cy, maxR, Math.PI, 2 * Math.PI);
+  ctx.fill();
+
+  // Rings
+  ctx.strokeStyle = "rgba(255,255,255,0.2)";
+  for (let i = 1; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, (maxR / 4) * i, Math.PI, 2 * Math.PI);
+    ctx.stroke();
+  }
+
+  // Lines
+  for (let a = 0; a <= 180; a += 30) {
+    const rad = Math.PI + (a * Math.PI) / 180;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + maxR * Math.cos(rad), cy + maxR * Math.sin(rad));
+    ctx.stroke();
+  }
+
+  // Targets
+  targets.forEach(t => {
+    ctx.fillStyle = t.activity === "STATIONARY" ? "#facc15" : "#ff4444";
+
+    const r = t.distance * maxR;
+    const rad = Math.PI + (t.angle * Math.PI) / 180;
+
+    ctx.beginPath();
+    ctx.arc(
+      cx + r * Math.cos(rad),
+      cy + r * Math.sin(rad),
+      5,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  });
+}
+
+/* ================= ZONE 1 ================= */
+async function updateZone1() {
+  const { data } = await supabase
+    .from("tbl_record")
+    .select("angle, distance, activity")
+    .eq("human", "YES")
+    .gte("angle", 0)
+    .lte("angle", 45)
+    .order("id", { ascending: false })
+    .limit(1);
+
+  if (!data || data.length === 0) {
+    drawRadar("radar1", []);
+    return;
+  }
+
+  const row = data[0];
+  const normalizedDistance = Math.min(row.distance / 2.0, 1);
+
+  drawRadar("radar1", [{
+    angle: row.angle,
+    distance: normalizedDistance,
+    activity: row.activity
+  }]);
+}
+
+/* ================= AUTO REFRESH ================= */
+updateZone1();
+setInterval(updateZone1, 1000);
+
+/* ================= DEMO DATA ================= */
+drawRadar("radar2", [{ angle: 60, distance: 0.6, activity: "MOVING" }]);
+drawRadar("radar3", [{ angle: 90, distance: 0.7, activity: "STATIONARY" }]);
+drawRadar("radar4", [{ angle: 120, distance: 0.5, activity: "MOVING" }]);
+
+</script>
+
+<style>
+body {
+  margin: 0;
+  background: rgba(28, 92, 20, 0.72);
+}
+
+.dashboard {
+  padding: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 20px;
+}
+
+.card {
+  position: relative;
+  background: #000;
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.6);
+}
+
+.card h2 {
+  margin: 0 0 8px;
+  text-align: center;
+  color: #94a3b8;
+}
+
+canvas {
+  width: 100%;
+}
+
+/* ✅ FIXED BUTTON POSITION */
+.view-btn {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  width: 60px;
+  height: 30px;
+  border-radius: 20px;
+  border: none;
+  cursor: pointer;
+  background: white;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="dashboard">
+
+  <div class="card">
+    <h2>ZONE 1</h2>
+    <button class="view-btn" onclick="location.href='Main.html'">View</button>
+    <canvas id="radar1" width="300" height="150"></canvas>
+  </div>
+
+  <div class="card">
+    <h2>ZONE 2</h2>
+    <button class="view-btn">View</button>
+    <canvas id="radar2" width="300" height="150"></canvas>
+  </div>
+
+  <div class="card">
+    <h2>ZONE 3</h2>
+    <button class="view-btn">View</button>
+    <canvas id="radar3" width="300" height="150"></canvas>
+  </div>
+
+  <div class="card">
+    <h2>ZONE 4</h2>
+    <button class="view-btn">View</button>
+    <canvas id="radar4" width="300" height="150"></canvas>
+  </div>
+
+</div>
+
+</body>
+</html>

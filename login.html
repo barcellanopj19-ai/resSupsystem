@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Post Disaster Monitoring Web</title>
+
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    const SUPABASE_URL = "https://iodtsdrjdviiphlkjbwl.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlvZHRzZHJqZHZpaXBobGtqYndsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk3NTI2NzksImV4cCI6MjA4NTMyODY3OX0.iLhwjuIESHoEicpKXRNx2-Eb2ER6nf3-Oy3gYjQRCdU";
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    window.login = async () => {
+      const username = document.getElementById("Username").value.trim();
+      const password = document.getElementById("pass").value.trim();
+
+      if (!username || !password) {
+        alert("Please enter username and password");
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("tbl_login")
+        .select("id, Username")
+        .eq("Username", username)   // ✅ EXACT MATCH
+        .eq("Password", password)   // ✅ EXACT MATCH
+        .maybeSingle();
+
+      console.log("DATA:", data);
+      console.log("ERROR:", error);
+
+      if (!data) {
+        alert("Invalid username or password");
+        return;
+      }
+
+      alert("LOGIN SUCCESS");
+      window.location.href = "Dashboard.html";
+    };
+  </script>
+
+  <style>
+    body{
+      margin:0;
+      min-height:100vh;
+      background:url("p4.jpg") center/cover fixed no-repeat;
+    }
+
+    #con1{
+      width:400px;
+      height:450px;
+      background:rgba(37,26,26,.28);
+      border-radius:16px;
+      position:absolute;
+      top:50%;
+      left:50%;
+      transform:translate(-50%,-50%);
+      backdrop-filter:blur(4.5px);
+    }
+
+    #Username,#pass{
+      width:250px;
+      height:50px;
+      position:absolute;
+      left:20%;
+      border-radius: 20px;
+      border: 0px solid transparent;
+    }
+
+    #log{
+      width:210px;
+      height:50px;
+      position:absolute;
+      left:26%;
+      top:300px;
+      cursor:pointer;
+      border-radius: 30px;
+      border: 0px solid transparent;
+      background-color: rgba(23, 114, 23, 0.438);
+      color: white;
+    }
+
+    #logo{
+      display:block;
+      width:80px;
+      height:80px;
+      margin:30px auto;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="con1">
+    <img id="logo" src="logo.png">
+    <input id="Username" type="text" placeholder="Username" style="top:130px">
+    <input id="pass" type="password" placeholder="Password" style="top:220px">
+    <input id="log" type="button" value="Log In" onclick="login()">
+  </div>
+</body>
+</html>
