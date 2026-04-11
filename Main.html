@@ -23,7 +23,7 @@
       const { data, error } = await supabase
         .from("tbl_record")
         .select("*")
-        .order("timestamp", { ascending: false })
+        .order("time", { ascending: false })
         .limit(100);
 
       if (error || !data || data.length === 0) {
@@ -44,7 +44,7 @@
 
       /* CHART */
       const labels = data.map(d =>
-        new Date(d.timestamp).toLocaleTimeString()
+        new Date(d.time).toLocaleTimeString()
       ).reverse();
 
       const values = data.map(d => d.distance).reverse();
@@ -73,7 +73,7 @@
       data.forEach(r => {
         tbody.innerHTML += `
           <tr class="border-b">
-            <td class="p-2">${r.timestamp}</td>
+            <td class="p-2">${r.time}</td>
             <td class="p-2">${r.human}</td>
             <td class="p-2">${r.activity}</td>
             <td class="p-2">${r.distance}</td>
