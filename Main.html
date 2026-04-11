@@ -33,7 +33,7 @@
 
       /* SUMMARY */
       document.getElementById("humanCount").innerText =
-        data.filter(d => d.human === "YES").length;
+        data.filter(d => d.human === "YES" || d.human === "1" || d.human === "100").length;
 
       document.getElementById("avgDistance").innerText =
         (data.reduce((s, d) => s + d.distance, 0) / data.length).toFixed(2) + " m";
@@ -74,7 +74,7 @@
         tbody.innerHTML += `
           <tr class="border-b">
             <td class="p-2">${r.time}</td>
-            <td class="p-2">${r.human}</td>
+            <td class="p-2">${r.human === "YES" || r.human === "1" || r.human === "100" ? "YES" : "NO"}</td>
             <td class="p-2">${r.activity}</td>
             <td class="p-2">${r.distance}</td>
             <td class="p-2">${r.angle}</td>
